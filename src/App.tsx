@@ -1,0 +1,226 @@
+import { useEffect, useMemo, useState } from 'react';
+import { FileText, Truck, ReceiptText, Settings, WalletCards, Plus, Trash2, Printer, Menu, X, CheckCircle2 } from 'lucide-react';
+
+type Product = { id: string; code: string; name: string; unitPrice: number };
+type Pharmacy = { id: string; name: string; address: string };
+type InvoiceItem = Product & { quantity: number };
+type Payment = { id: string; invoiceId: string; pharmacy: string; amount: number; date: string; method: 'EFT' | 'Cash' | 'Other'; reference: string; notes: string };
+type Invoice = { id: string; date: string; pharmacy: string; items: InvoiceItem[]; paid: boolean; paidDate?: string };
+
+const defaultProducts: Product[] = [
+    { id: '1', code: 'HIG01', name: 'Highblood Pressure', unitPrice: 83.93 },
+    { id: '2', code: 'DRP01', name: 'Drop/STIs', unitPrice: 83.93 },
+    { id: '3', code: 'KIB01', name: 'Kidney Bladder and Backache', unitPrice: 83.93 },
+    { id: '4', code: 'PIL01', name: 'Piles/Mulium', unitPrice: 83.93 },
+    { id: '5', code: 'MEN01', name: 'Men Supersex', unitPrice: 83.93 },
+    { id: '6', code: 'SUP01', name: 'Supersize, sex, early ejaculation & sper', unitPrice: 83.93 },
+    { id: '7', code: 'UT01', name: 'UTI - Fungus/Yeast/Warts', unitPrice: 83.93 },
+    { id: '8', code: 'ULC01', name: 'Stomach Ulcers', unitPrice: 83.93 },
+];
+const defaultPharmacies: Pharmacy[] = [
+    { id: '1', name: 'TLC LITEEM PHARMACY', address: '24 DARLING STREET\\nCAPE TOWN' },
+    { id: '2', name: 'TLC VERONICA PHARMACY', address: '53 DOLERITE CRESCENT\\nSHOP NO.5 RETAIL CITY\\nMIDDELBURG' },
+    { id: '3', name: 'HARTSWATER PHARMACY', address: 'HARTSWATER, NORTHERN CAPE' },
+];
+const formatAddress = (address: string) => address.replace(/\\n/g, '\n');
+const money = (value: number) => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(value);
+const today = () => new Date().toISOString().slice(0, 10);
+const nextInvoiceNumber = (existing: Invoice[]) => {
+    const prefix = String(new Date().getFullYear()).slice(-2);
+    const numbers = existing.map(inv => inv.id).filter(id => id.startsWith(prefix)).map(id => Number(id.slice(2))).filter(Number.isFinite);
+    return prefix + String(numbers.length ? Math.max(...numbers) + 1 : 1).padStart(2, '0');
+};
+const invoiceAmount = (invoice: Invoice) => invoice.items.reduce((sum, item) => sum + item.quantity * item.unitPrice * 1.15, 0);
+
+function App() {
+    const [tab, setTab] = useState<'invoice' | 'delivery' | 'statement' | 'payments' | 'admin'>('invoice');
+    const [mobileNav, setMobileNav] = useState(false);
+    const [products, setProducts] = useState<Product[]>(() => JSON.parse(localStorage.getItem('autoproducts') || 'null') || defaultProducts);
+    const [pharmacies, setPharmacies] = useState<Pharmacy[]>(() => { const saved = JSON.parse(localStorage.getItem('autopharmacies') || 'null') as Pharmacy[] | null; return saved ? saved.map(p => ({ ...p, address: formatAddress(p.address) })) : defaultPharmacies.map(p => ({ ...p, address: formatAddress(p.address) })); });
+    const [users, setUsers] = useState<string[]>(() => JSON.parse(localStorage.getItem('autousers') || 'null') || ['Admin User']);
+    const [invoices, setInvoices] = useState<Invoice[]>(() => JSON.parse(localStorage.getItem('autoinvoices') || 'null') || []);
+    const [payments, setPayments] = useState<Payment[]>(() => JSON.parse(localStorage.getItem('autopayments') || 'null') || []);
+    const [invoiceNo, setInvoiceNo] = useState(() => nextInvoiceNumber(JSON.parse(localStorage.getItem('autoinvoices') || 'null') || []));
+    const [invoiceMode, setInvoiceMode] = useState<'email' | 'manual'>('email');
+    const [orderEmail, setOrderEmail] = useState('');
+    const [extractMessage, setExtractMessage] = useState('');
+    const [date] = useState(today());
+    const [pharmacyId, setPharmacyId] = useState('1');
+    const [items, setItems] = useState<InvoiceItem[]>([{ ...defaultProducts[0], quantity: 3 }]);
+    const [deliveryBy, setDeliveryBy] = useState('Mr. Rogers');
+    const [deliveryDate, setDeliveryDate] = useState(today());
+    const [deliveryInvoiceId, setDeliveryInvoiceId] = useState('');
+    const [deliveryBoxes, setDeliveryBoxes] = useState('');
+    const [deliveryBottles, setDeliveryBottles] = useState('');
+    const [deliveryAddress, setDeliveryAddress] = useState('');
+    const [deliveryComment, setDeliveryComment] = useState('');
+    const [receivedName, setReceivedName] = useState('');
+    const [receivedSignature, setReceivedSignature] = useState('');
+    const [receivedDate, setReceivedDate] = useState('');
+    const [newProduct, setNewProduct] = useState({ code: '', name: '', unitPrice: '' });
+    const [newPharmacy, setNewPharmacy] = useState({ name: '', address: '' });
+    const [newUser, setNewUser] = useState('');
+    const [paymentInvoiceId, setPaymentInvoiceId] = useState('');
+    const [paymentAmount, setPaymentAmount] = useState('');
+    const [paymentDate, setPaymentDate] = useState(today());
+    const [paymentMethod, setPaymentMethod] = useState<Payment['method']>('EFT');
+    const [paymentReference, setPaymentReference] = useState('');
+    const [paymentNotes, setPaymentNotes] = useState('');
+    const [paymentMessage, setPaymentMessage] = useState('');
+    const [installPrompt, setInstallPrompt] = useState<any>(null);
+    const [installMessage, setInstallMessage] = useState('');
+
+    useEffect(() => {
+        const handler = (event: Event) => {
+            event.preventDefault();
+            setInstallPrompt(event);
+        };
+        window.addEventListener('beforeinstallprompt', handler);
+        return () => window.removeEventListener('beforeinstallprompt', handler);
+    }, []);
+
+    const installAutoledger = async () => {
+        if (installPrompt) {
+            installPrompt.prompt();
+            const choice = await installPrompt.userChoice;
+            setInstallMessage(choice?.outcome === 'accepted' ? 'Autoledger was added to your device.' : 'Installation was cancelled.');
+            setInstallPrompt(null);
+            return;
+        }
+        setInstallMessage('On desktop, use your browser menu and choose Install Autoledger. On mobile, use Add to Home Screen.');
+    };
+
+    useEffect(() => localStorage.setItem('autoproducts', JSON.stringify(products)), [products]);
+    useEffect(() => localStorage.setItem('autopharmacies', JSON.stringify(pharmacies)), [pharmacies]);
+    useEffect(() => localStorage.setItem('autousers', JSON.stringify(users)), [users]);
+    useEffect(() => localStorage.setItem('autoinvoices', JSON.stringify(invoices)), [invoices]);
+    useEffect(() => localStorage.setItem('autopayments', JSON.stringify(payments)), [payments]);
+
+    const pharmacy = pharmacies.find(p => p.id === pharmacyId) || pharmacies[0];
+    const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0), [items]);
+    const tax = subtotal * 0.15;
+    const total = subtotal + tax;
+    const totalQty = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+    const boxes = totalQty / 12;
+    const bottles = boxes * 12;
+    const effectiveDeliveryBoxes = deliveryBoxes === '' ? String(boxes) : deliveryBoxes;
+    const effectiveDeliveryBottles = deliveryBottles === '' ? String(bottles) : deliveryBottles;
+    const effectiveDeliveryAddress = deliveryAddress === '' ? formatAddress(pharmacy?.address || '') : formatAddress(deliveryAddress);
+    const pharmacyInvoices = useMemo(() => invoices.filter(inv => inv.pharmacy === pharmacy?.name), [invoices, pharmacy?.name]);
+    const invoicePaidAmount = (invoiceId: string) => payments.filter(p => p.invoiceId === invoiceId).reduce((sum, p) => sum + p.amount, 0);
+    const invoiceOutstanding = (invoice: Invoice) => Math.max(0, invoiceAmount(invoice) - invoicePaidAmount(invoice.id));
+    const invoiceStatus = (invoice: Invoice) => {
+        const paid = invoicePaidAmount(invoice.id);
+        const amount = invoiceAmount(invoice);
+        return paid <= 0 ? 'UNPAID' : paid + 0.005 >= amount ? 'PAID' : 'PARTIALLY PAID';
+    };
+    const selectedStatementTotal = pharmacyInvoices.reduce((sum, inv) => sum + invoiceAmount(inv), 0);
+    const selectedStatementPaid = pharmacyInvoices.reduce((sum, inv) => sum + invoicePaidAmount(inv.id), 0);
+    const selectedStatementOutstanding = selectedStatementTotal - selectedStatementPaid;
+
+    const extractOrder = () => {
+        const source = orderEmail.trim();
+        if (!source) { setExtractMessage('Paste the order email first.'); return; }
+        const normalized = source.toLowerCase();
+        const matched = pharmacies.find(p => normalized.includes(p.name.toLowerCase())) || pharmacies.find(p => normalized.includes(p.name.toLowerCase().replace(' pharmacy', '')));
+        if (matched) setPharmacyId(matched.id);
+        const extracted: InvoiceItem[] = [];
+        products.forEach(product => {
+            const code = product.code.replace(/[.*+?^${}()|[\\]\\/g, '\\$&');
+            const name = product.name.replace(/[.*+?^${}()|[\\]\\/g, '\\$&');
+            const patterns = [new RegExp('(?:' + code + '|' + name + ')\\s*(?:x|:|=|-)?\\s*(\\d+(?:\\.\\d+)?)', 'i'), new RegExp('(\\d+(?:\\.\\d+)?)\\s*(?:x|boxes?|units?|qty)?\\s*(?:of\\s*)?(?:' + code + '|' + name + ')', 'i')];
+            let quantity = 0;
+            for (const pattern of patterns) { const match = source.match(pattern); if (match) { quantity = Number(match[1]); break; } }
+            if (quantity > 0) extracted.push({ ...product, quantity });
+        });
+        if (extracted.length) { setItems(extracted); setExtractMessage('Order extracted: ' + extracted.length + ' product' + (extracted.length === 1 ? '' : 's') + (matched ? ' and pharmacy detected.' : '.')); }
+        else setExtractMessage('No products were confidently detected. Check the order or use Manual entry.');
+    };
+    const addItem = () => { if (products[0]) setItems(prev => [...prev, { ...products[0], quantity: 1 }]); };
+    const updateItemProduct = (index: number, productId: string) => { const product = products.find(p => p.id === productId); if (product) setItems(prev => prev.map((item, i) => i === index ? { ...product, quantity: item.quantity } : item)); };
+    const applyInvoiceToDelivery = (invoice: Invoice) => {
+        const matched = pharmacies.find(p => p.name === invoice.pharmacy);
+        setDeliveryInvoiceId(invoice.id);
+        if (matched) { setPharmacyId(matched.id); setDeliveryAddress(formatAddress(matched.address)); }
+        setDeliveryDate(invoice.date);
+        const quantity = invoice.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+        setDeliveryBoxes(String(quantity / 12));
+        setDeliveryBottles(String(quantity));
+    };
+    const saveInvoice = () => {
+        if (!pharmacy || !items.length) return;
+        const invoice: Invoice = { id: invoiceNo, date, pharmacy: pharmacy.name, items, paid: false };
+        const saved = [invoice, ...invoices.filter(inv => inv.id !== invoiceNo)];
+        setInvoices(saved); setInvoiceNo(nextInvoiceNumber(saved)); applyInvoiceToDelivery(invoice); setTab('delivery');
+    };
+    const selectDeliveryInvoice = (id: string) => { const invoice = invoices.find(inv => inv.id === id); if (invoice) applyInvoiceToDelivery(invoice); };
+    const openPayment = (id: string) => { const invoice = invoices.find(inv => inv.id === id); if (!invoice) return; setPaymentInvoiceId(id); setPaymentAmount(invoiceOutstanding(invoice).toFixed(2)); setPaymentMessage('Full outstanding amount loaded. You can change it for a partial payment.'); setTab('payments'); };
+    const recordPayment = () => {
+        const invoice = invoices.find(inv => inv.id === paymentInvoiceId);
+        const amount = Number(paymentAmount);
+        if (!invoice) { setPaymentMessage('Select an invoice first.'); return; }
+        if (!Number.isFinite(amount) || amount <= 0) { setPaymentMessage('Enter a payment amount greater than R0.00.'); return; }
+        const outstanding = invoiceOutstanding(invoice);
+        if (amount > outstanding + 0.005) { setPaymentMessage('Payment exceeds the outstanding balance by ' + money(amount - outstanding) + '. Reduce the amount or allocate the excess separately.'); return; }
+        const payment: Payment = { id: crypto.randomUUID(), invoiceId: invoice.id, pharmacy: invoice.pharmacy, amount, date: paymentDate || today(), method: paymentMethod, reference: paymentReference.trim(), notes: paymentNotes.trim() };
+        const newPaidTotal = invoicePaidAmount(invoice.id) + amount;
+        setPayments(prev => [payment, ...prev]);
+        setInvoices(prev => prev.map(inv => inv.id === invoice.id ? { ...inv, paid: newPaidTotal + 0.005 >= invoiceAmount(inv), paidDate: newPaidTotal + 0.005 >= invoiceAmount(inv) ? payment.date : inv.paidDate } : inv));
+        setPaymentAmount(''); setPaymentReference(''); setPaymentNotes('');
+        setPaymentMessage('Payment recorded: ' + money(amount) + '. Invoice is now ' + (newPaidTotal + 0.005 >= invoiceAmount(invoice) ? 'PAID.' : 'PARTIALLY PAID.'));
+    };
+    const printDoc = () => window.print();
+
+    const nav = [
+        { key: 'invoice', label: 'Invoice', icon: FileText },
+        { key: 'delivery', label: 'Delivery Note', icon: Truck },
+        { key: 'statement', label: 'Statement', icon: ReceiptText },
+        { key: 'payments', label: 'Payments', icon: WalletCards },
+        { key: 'admin', label: 'Admin Panel', icon: Settings },
+    ] as const;
+
+    return <div className='app-shell'>
+        <aside className={'sidebar ' + (mobileNav ? 'open' : '')}>
+            <div className='brand'><div className='logo-fallback'>MPHO</div><div><strong>Autoledger</strong><span>MPHO Herbal Medicines</span></div><button className='close-nav' onClick={() => setMobileNav(false)}><X size={20} /></button></div>
+            <nav>{nav.map(({ key, label, icon: Icon }) => <button key={key} className={tab === key ? 'active' : ''} onClick={() => { setTab(key); setMobileNav(false); }}><Icon size={19} />{label}</button>)}</nav>
+            <div className='sidebar-foot'>Strong. Healthy & Guaranteed.<br />Give it a try!</div>
+        </aside>
+        <main>
+            <header className='topbar'><button className='menu-btn' onClick={() => setMobileNav(true)}><Menu size={22} /></button><div><h1>{tab === 'delivery' ? 'Delivery Note Workspace' : tab === 'statement' ? 'Statement Centre' : tab === 'payments' ? 'Payment Centre' : tab === 'admin' ? 'Admin Panel' : 'Invoice Workspace'}</h1><p>Generate, review and manage your MPHO documents.</p></div><div className='topbar-actions'><button className='install-btn' onClick={installAutoledger}>Install Autoledger</button><button className='print-btn' onClick={printDoc}><Printer size={17} /> Print</button></div></header>{installMessage && <div className='install-message' role='status'>{installMessage}</div>}
+
+            {tab === 'invoice' && <section className='workspace split'><div className='panel form-panel'>
+                <div className='section-title'><span>Create invoice</span><small>Paste the customer order first, or switch to manual entry.</small></div>
+                <div className='mode-switch'><button className={invoiceMode === 'email' ? 'mode-active' : ''} onClick={() => setInvoiceMode('email')}>1. Paste order email</button><button className={invoiceMode === 'manual' ? 'mode-active' : ''} onClick={() => setInvoiceMode('manual')}>2. Manual entry</button></div>
+                {invoiceMode === 'email' && <div className='order-extract-card'><strong>Main workflow: extract order from email</strong><p>Paste the full customer order email. Autoledger will look for the pharmacy, product codes or product names, and quantities.</p><textarea value={orderEmail} onChange={e => setOrderEmail(e.target.value)} placeholder={'Paste order email here...\nExample: TLC LITEEM PHARMACY\nHIG01 x 3\nDRP01 x 2'} /><button className='primary wide' onClick={extractOrder}>Extract order into invoice</button>{extractMessage && <div className='extract-message'>{extractMessage}</div>}</div>}
+                <div className={invoiceMode === 'manual' ? '' : 'manual-secondary'}><div className='section-title secondary-title'><span>Invoice details</span><small>{invoiceMode === 'manual' ? 'Manual entry mode' : 'Review extracted details below'}</small></div>
+                    <div className='grid2'><label>Invoice number<input value={invoiceNo} readOnly /></label><label>Date<input type='date' value={date} readOnly /></label></div>
+                    <label>Pharmacy<select value={pharmacyId} onChange={e => setPharmacyId(e.target.value)}>{pharmacies.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                    <div className='address-box'><strong>NAME & ADDRESS</strong><pre>{pharmacy?.name + '\n' + formatAddress(pharmacy?.address || '')}</pre></div>
+                    <div className='items-head'><strong>Products</strong><button className='ghost' onClick={addItem}><Plus size={16} /> Add product</button></div>
+                    <div className='items-list'>{items.map((item, index) => <div className='item-row' key={index}><ProductPicker item={item} index={index} products={products} onSelect={productId => updateItemProduct(index, productId)} /><input type='number' min='1' value={item.quantity} onChange={e => setItems(prev => prev.map((x, i) => i === index ? { ...x, quantity: Number(e.target.value) } : x))} /><span>{money(item.quantity * item.unitPrice)}</span><button aria-label='Remove item' className='icon-danger' onClick={() => setItems(prev => prev.filter((_, i) => i !== index))}><Trash2 size={16} /></button></div>)}</div>
+                    <div className='totals'><span>Subtotal <b>{money(subtotal)}</b></span><span>VAT (15%) <b>{money(tax)}</b></span><strong>Total <b>{money(total)}</b></strong></div><button className='primary wide' onClick={saveInvoice}>Save invoice & generate delivery note</button>
+                </div></div><div className='panel preview-panel invoice-preview exact-invoice'><div className='invoice-top-grid'><div className='invoice-company'>MPHO HERBAL MEDICINES CC<br />No. 22 Nuapendsi Crescent<br />Winchester Hills, Johannesburg<br />VAT No: 4450266418<br />Tel: 0116806145<br />mphoherbalmedicines@gmail.com</div><div className='invoice-doc-meta'><h2>Copy Tax Invoice</h2><div><span>Date</span><b>{date}</b></div><div><span>Page</span><b>1</b></div><div><span>Document No</span><b>{invoiceNo}</b></div></div></div><div className='invoice-customer-grid'><div className='invoice-customer'>{pharmacy?.name}<br /><span className='preline'>{formatAddress(pharmacy?.address || '')}</span></div><div className='invoice-deliver'><strong>Deliver to</strong><br />{pharmacy?.name}<br /><span className='preline'>{formatAddress(pharmacy?.address || '')}</span></div></div><table className='exact-invoice-table'><thead><tr><th>Code</th><th>Description</th><th>Quantity</th><th>Unit Price</th><th>Tax</th><th>Net Price</th></tr></thead><tbody>{items.map((item, i) => <tr key={i}><td>{item.code}</td><td>{item.name}</td><td>{item.quantity.toFixed(2)}</td><td>{item.unitPrice.toFixed(2)}</td><td>15.00%</td><td>{(item.quantity * item.unitPrice).toFixed(2)}</td></tr>)}</tbody></table><div className='invoice-bottom exact-bottom'><div className='bank-box'><strong>NEDBANK</strong><br />ACC. NO. 1051624932<br />BRANCH CODE: 195205<br /><br />Received in good order</div><div className='invoice-totals-box'><div>Sub Total <b>{subtotal.toFixed(2)}</b></div><div>Tax <b>{tax.toFixed(2)}</b></div><div className='grand-total'>Total <b>{total.toFixed(2)}</b></div></div></div></div></section>}
+
+            {tab === 'delivery' && <section className='workspace split'><div className='panel form-panel'><div className='section-title'><span>Delivery note controls</span><small>Automatically generated from a saved invoice, then editable before printing.</small></div><label>Source invoice<select value={deliveryInvoiceId} onChange={e => selectDeliveryInvoice(e.target.value)}><option value=''>Select a saved invoice</option>{invoices.map(inv => <option key={inv.id} value={inv.id}>{inv.id} — {inv.pharmacy} — {inv.date}</option>)}</select></label><div className='grid2'><label>Delivery date<input type='date' value={deliveryDate} onChange={e => setDeliveryDate(e.target.value)} /></label><label>Delivery by<input value={deliveryBy} onChange={e => setDeliveryBy(e.target.value)} /></label></div><label>Pharmacy<select value={pharmacyId} onChange={e => { setPharmacyId(e.target.value); const p = pharmacies.find(x => x.id === e.target.value); if (p) setDeliveryAddress(formatAddress(p.address)); }}>{pharmacies.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>Delivery address<textarea value={effectiveDeliveryAddress} onChange={e => setDeliveryAddress(e.target.value)} /></label><div className='grid2'><label>Boxes<input type='number' value={effectiveDeliveryBoxes} onChange={e => setDeliveryBoxes(e.target.value)} /></label><label>Bottles<input type='number' value={effectiveDeliveryBottles} onChange={e => setDeliveryBottles(e.target.value)} /></label></div><label>Comment<textarea value={deliveryComment} onChange={e => setDeliveryComment(e.target.value)} placeholder='Add a delivery comment' /></label><div className='grid2'><label>Received name<input value={receivedName} onChange={e => setReceivedName(e.target.value)} /></label><label>Signature<input value={receivedSignature} onChange={e => setReceivedSignature(e.target.value)} /></label></div><label>Received date<input type='date' value={receivedDate} onChange={e => setReceivedDate(e.target.value)} /></label><div className='notice'><CheckCircle2 size={18} /> {deliveryInvoiceId ? 'Linked to invoice ' + deliveryInvoiceId + '. Changes here affect the delivery note only.' : 'Choose a saved invoice above to auto-fill this delivery note.'}</div><button className='primary wide' onClick={printDoc}><Printer size={17} /> Print delivery note</button></div><div className='panel delivery-preview'><DocumentHeader /><h2 className='doc-title'>DELIVERY NOTE</h2><div className='delivery-info'><p><strong>DELIVERY DATE:</strong> {deliveryDate}</p><p><strong>DELIVERY BY:</strong> {deliveryBy}</p><p><strong>NAME & ADDRESS:</strong><br /><b>{pharmacy?.name}</b><br /><span className='preline'>{effectiveDeliveryAddress}</span></p></div><table className='delivery-table'><thead><tr><th>DESSCRIPTION</th><th>QUANTITY</th><th>COMMENT</th></tr></thead><tbody><tr><td><b>{effectiveDeliveryBoxes}</b> BOXES OF MPHO HERBAL MEDICINES</td><td><b>{effectiveDeliveryBottles}</b> BOTTLES OF MPHO HERBAL MEDICINES</td><td>{deliveryComment}</td></tr></tbody></table><div className='received'><b>RECEIVED IN ORDER</b><div>NAME: {receivedName || '____________________'}<br />SIGNATURE: {receivedSignature || '________________'}<br />DATE: {receivedDate || '____________________'}</div></div><DocumentFooter /></div></section>}
+
+            {tab === 'statement' && <section className='workspace statement-wrap'><div className='statement-toolbar'><label>Pharmacy<select value={pharmacyId} onChange={e => setPharmacyId(e.target.value)}>{pharmacies.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><div className='statement-summary-mini'><span>Invoices <b>{pharmacyInvoices.length}</b></span><span>Outstanding <b>{money(selectedStatementOutstanding)}</b></span></div><button className='primary' onClick={printDoc}><Printer size={17} /> Print statement</button></div><div className='panel statement-doc'><DocumentHeader /><h2 className='statement-pharmacy'>{pharmacy?.name}</h2><h3>STATEMENT FOR {pharmacy?.name}</h3><table className='statement-table'><thead><tr><th>DATE</th><th>INVOICE NO.</th><th>AMOUNT (R)</th><th>PAID (R)</th><th>OUTSTANDING</th><th>STATUS</th></tr></thead><tbody>{pharmacyInvoices.length ? pharmacyInvoices.map(inv => { const amount = invoiceAmount(inv); const paid = invoicePaidAmount(inv.id); const status = invoiceStatus(inv); return <tr key={inv.id}><td>{inv.date}</td><td>{inv.id}</td><td>{money(amount)}</td><td>{money(paid)}</td><td>{money(invoiceOutstanding(inv))}</td><td>{status === 'PAID' ? <span className='status paid'>PAID</span> : <button className='mark-paid' onClick={() => openPayment(inv.id)}>Record payment</button>}</td></tr>; }) : <tr><td colSpan={6} className='empty'>No invoices saved yet for this pharmacy.</td></tr>}</tbody></table><div className='notice statement-auto-notice'><CheckCircle2 size={18} /> This statement is automatically built from invoices and recorded payments. Partial and full payments update the balance automatically.</div><div className='statement-totals'><div><span>TOTAL INVOICED</span><b>{money(selectedStatementTotal)}</b></div><div><span>TOTAL PAID</span><b>{money(selectedStatementPaid)}</b></div><div className='outstanding'>TOTAL OUTSTANDING AMOUNT: <b>{money(selectedStatementOutstanding)}</b> <span>AS AT {today()}</span></div></div><div className='banking'><b>BANKING DETAILS:</b><br />BANK NAME: NEDBANK<br />BANK HOLDER: MPHO HERBAL MEDICINES<br />ACC NUMBER: 1051624932<br />BRANCH CODE: 195205</div><DocumentFooter /></div></section>}
+
+            {tab === 'payments' && <section className='workspace split'><div className='panel form-panel'><div className='section-title'><span>Record customer payment</span><small>Partial and full payments update invoices and statements automatically.</small></div><label>Invoice<select value={paymentInvoiceId} onChange={e => { setPaymentInvoiceId(e.target.value); const inv = invoices.find(x => x.id === e.target.value); if (inv) setPaymentAmount(invoiceOutstanding(inv).toFixed(2)); }}>{invoices.map(inv => <option key={inv.id} value={inv.id}>{inv.id} — {inv.pharmacy} — {money(invoiceOutstanding(inv))} outstanding</option>)}</select></label>{paymentInvoiceId && (() => { const inv = invoices.find(x => x.id === paymentInvoiceId); return inv ? <div className='payment-balance-card'><span>Invoice total <b>{money(invoiceAmount(inv))}</b></span><span>Already paid <b>{money(invoicePaidAmount(inv.id))}</b></span><span>Outstanding <b>{money(invoiceOutstanding(inv))}</b></span></div> : null; })()}<div className='grid2'><label>Amount received<input type='number' min='0.01' step='0.01' value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} placeholder='0.00' /></label><label>Payment date<input type='date' value={paymentDate} onChange={e => setPaymentDate(e.target.value)} /></label></div><div className='grid2'><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as Payment['method'])}><option>EFT</option><option>Cash</option><option>Other</option></select></label><label>Reference<input value={paymentReference} onChange={e => setPaymentReference(e.target.value)} placeholder='EFT reference' /></label></div><label>Notes<textarea value={paymentNotes} onChange={e => setPaymentNotes(e.target.value)} placeholder='Optional payment notes' /></label><button className='primary wide' onClick={recordPayment}>Record payment</button>{paymentMessage && <div className='notice'>{paymentMessage}</div>}</div><div className='panel statement-doc'><div className='section-title'><span>Payment history</span><small>Every payment is retained and linked to its invoice.</small></div><table className='statement-table'><thead><tr><th>DATE</th><th>INVOICE</th><th>CUSTOMER</th><th>AMOUNT</th><th>METHOD</th><th>REFERENCE</th></tr></thead><tbody>{payments.length ? payments.map(p => <tr key={p.id}><td>{p.date}</td><td>{p.invoiceId}</td><td>{p.pharmacy}</td><td>{money(p.amount)}</td><td>{p.method}</td><td>{p.reference || '—'}</td></tr>) : <tr><td colSpan={6} className='empty'>No payments recorded yet.</td></tr>}</tbody></table></div></section>}
+
+            {tab === 'admin' && <section className='admin-grid'><AdminCard title='Products' subtitle='Add products available in invoice dropdowns'><div className='add-row'><input placeholder='Code' value={newProduct.code} onChange={e => setNewProduct({ ...newProduct, code: e.target.value })} /><input placeholder='Product name' value={newProduct.name} onChange={e => setNewProduct({ ...newProduct, name: e.target.value })} /><input placeholder='Price' type='number' value={newProduct.unitPrice} onChange={e => setNewProduct({ ...newProduct, unitPrice: e.target.value })} /><button className='primary' onClick={() => { if (newProduct.code && newProduct.name) { setProducts([...products, { id: crypto.randomUUID(), code: newProduct.code, name: newProduct.name, unitPrice: Number(newProduct.unitPrice || 0) }]); setNewProduct({ code: '', name: '', unitPrice: '' }); } }}>Add</button></div>{products.map(p => <div className='admin-list' key={p.id}><span>{p.code} — {p.name}</span><b>{money(p.unitPrice)}</b><button onClick={() => setProducts(products.filter(x => x.id !== p.id))}><Trash2 size={15} /></button></div>)}</AdminCard><AdminCard title='Pharmacies' subtitle='Manage pharmacy names and automatic addresses'><div className='add-stack'><input placeholder='Pharmacy name' value={newPharmacy.name} onChange={e => setNewPharmacy({ ...newPharmacy, name: e.target.value })} /><textarea placeholder='Address' value={newPharmacy.address} onChange={e => setNewPharmacy({ ...newPharmacy, address: e.target.value })} /><button className='primary' onClick={() => { if (newPharmacy.name) { setPharmacies([...pharmacies, { id: crypto.randomUUID(), name: newPharmacy.name.trim(), address: formatAddress(newPharmacy.address) }]); setNewPharmacy({ name: '', address: '' }); } }}>Add pharmacy</button></div>{pharmacies.map(p => <div className='admin-list' key={p.id}><span>{p.name}</span><button onClick={() => setPharmacies(pharmacies.filter(x => x.id !== p.id))}><Trash2 size={15} /></button></div>)}</AdminCard><AdminCard title='Users' subtitle='Add users for the Autoledger workspace'><div className='add-row'><input placeholder='User name' value={newUser} onChange={e => setNewUser(e.target.value)} /><button className='primary' onClick={() => { if (newUser.trim()) { setUsers([...users, newUser.trim()]); setNewUser(''); } }}>Add user</button></div>{users.map((user, i) => <div className='admin-list' key={i}><span>{user}</span><button onClick={() => setUsers(users.filter((_, index) => index !== i))}><Trash2 size={15} /></button></div>)}</AdminCard><AdminCard title='Reference documents' subtitle='Original layouts supplied for this Autoledger build'><div className='reference-note'>Invoice reference: DOC-20260723-WA0011.pdf</div><div className='reference-note'>Delivery note reference: delivery-note.pdf</div><div className='reference-note'>Statement reference: HARTSWATER.pdf</div></AdminCard></section>}
+        </main>
+    </div>;
+}
+
+function ProductPicker({ item, index, products, onSelect }: { item: InvoiceItem; index: number; products: Product[]; onSelect: (productId: string) => void }) {
+    const display = item.code + ' — ' + item.name;
+    const [query, setQuery] = useState(display);
+    const [open, setOpen] = useState(false);
+    useEffect(() => setQuery(display), [display]);
+    const filtered = products.filter(p => { const q = query.trim().toLowerCase(); return !q || q === display.toLowerCase() || (p.code + ' ' + p.name).toLowerCase().includes(q); }).slice(0, 8);
+    return <div className='product-picker'><input value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} placeholder='Search product by code or name...' aria-label={'Product ' + (index + 1)} autoComplete='off' />{open && filtered.length > 0 && <div className='product-results' role='listbox'>{filtered.map(product => <button type='button' key={product.id} className='product-result' onMouseDown={e => e.preventDefault()} onClick={() => { onSelect(product.id); setQuery(product.code + ' — ' + product.name); setOpen(false); }}><strong>{product.code}</strong><span>{product.name}</span></button>)}</div>}</div>;
+}
+function DocumentHeader() { return <div className='doc-header'><div className='doc-brand'><div className='doc-logo-fallback'>MPHO</div><div><strong>MPHO HERBAL<br />MEDICINES</strong><small>STRONG, HEALTHY & GUARANTEED. GIVE IT A TRY!</small></div></div><div className='doc-address'><b>ADDRESS</b><br />No. 22 Nuapendsi Crescent,<br />Winchester Hills Ext.2,<br />Johannesburg. VAT:4450266418<br />TEL: 011 680 0614/5 &nbsp; Cell: 073 519 7853<br />mphoherbalmedicines@gmail.com</div></div>; }
+function DocumentFooter() { return <div className='doc-footer'>STRONG. HEALTHY & GUARANTEED. GIVE IT A TRY!</div>; }
+function AdminCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) { return <div className='panel admin-card'><h2>{title}</h2><p>{subtitle}</p>{children}</div>; }
+export default App;
