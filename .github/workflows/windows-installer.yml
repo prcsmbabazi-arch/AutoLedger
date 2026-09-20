@@ -15,11 +15,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install
       - name: Build Windows installer
-        run: npm run desktop:dist
+        run: npm run build
+      - name: Package Windows installer
+        run: npx electron-builder --win nsis --publish never
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
