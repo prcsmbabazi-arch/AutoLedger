@@ -1,0 +1,46 @@
+[
+  {
+    "name": "Use Autoledger as a PC-friendly desktop workspace",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": ["PWA installation entry point", "install guidance"],
+    "description": "Verifies the application exposes a clear browser installation action without changing the existing workspace.",
+    "steps": ["Open Autoledger", "Click Install Autoledger"],
+    "expected": "The browser installation prompt opens when supported; otherwise Autoledger shows clear instructions to use the browser Install or Add to Home Screen option."
+  },
+  {
+    "name": "Save invoice and generate linked delivery note",
+    "viewport": "desktop",
+    "covers": ["invoice save", "automatic delivery-note creation", "source invoice linkage", "pharmacy address autofill", "box and bottle calculations"],
+    "description": "Verifies the primary document workflow remains available after the PWA update.",
+    "steps": ["Open Invoice and select a pharmacy", "Add or edit products and quantities", "Click Save invoice & generate delivery note"],
+    "expected": "The Delivery Note is populated from the saved invoice with matching pharmacy, date, address, quantity-derived boxes and bottles."
+  },
+  {
+    "name": "Record a partial payment and update the statement",
+    "viewport": "desktop",
+    "covers": ["payment recording", "partial payment", "payment method", "payment reference", "invoice outstanding balance", "automatic statement update"],
+    "description": "Verifies a payment smaller than the invoice total produces a partially paid invoice and reduced statement balance.",
+    "setup": ["Create an invoice for a pharmacy"],
+    "steps": ["Open Payments", "Select the created invoice", "Enter a payment amount smaller than the outstanding balance", "Choose EFT and enter a reference", "Click Record payment", "Open Statement Centre for the same pharmacy"],
+    "expected": "The payment is retained in Payment History, the invoice shows PARTIALLY PAID, the paid amount is recorded, and the outstanding balance is reduced by exactly the payment amount."
+  },
+  {
+    "name": "Reject an overpayment",
+    "viewport": "mobile",
+    "covers": ["overpayment validation", "payment guardrail", "mobile payment form"],
+    "description": "Verifies Autoledger does not silently accept a payment greater than the invoice outstanding balance.",
+    "setup": ["Create an unpaid invoice"],
+    "steps": ["Open Payments from the mobile menu", "Select the invoice", "Enter an amount greater than the outstanding balance", "Click Record payment"],
+    "expected": "A visible warning explains the excess amount and no new payment is added to Payment History."
+  },
+  {
+    "name": "Complete a partially paid invoice",
+    "viewport": "desktop",
+    "covers": ["second payment", "paid transition", "payment history", "zero outstanding balance"],
+    "description": "Verifies a second payment for the remaining balance changes the invoice to fully paid without deleting the earlier payment.",
+    "setup": ["Create an invoice and record a partial payment"],
+    "steps": ["Open Payments", "Select the same invoice", "Enter exactly the remaining outstanding balance", "Record the payment", "Open Statement Centre"],
+    "expected": "The invoice status becomes PAID, total paid equals the invoice amount, outstanding becomes R0.00, and both payment records remain visible in Payment History."
+  }
+]
