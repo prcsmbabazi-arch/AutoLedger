@@ -1,12 +1,12 @@
 {
-  "name": "Autoledger — MPHO Herbal Medicines",
+  "name": "Autoledger",
   "short_name": "Autoledger",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f3ef",
   "theme_color": "#202528",
-  "description": "Business document and payment workflow for MPHO Herbal Medicines.",
+  "description": "Create and manage business documents, invoices, delivery notes and payments.",
   "icons": [
     {
       "src": "./pwa-icon.svg",
