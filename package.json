@@ -32,7 +32,7 @@
     },
     "main": "electron/main.cjs",
     "build": {
-        "appId": "com.mphomherbal.autoledger",
+        "appId": "com.autoledger.app",
         "productName": "Autoledger",
         "asar": true,
         "directories": { "output": "release" },
