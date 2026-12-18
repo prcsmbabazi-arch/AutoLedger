@@ -3,10 +3,20 @@
     "name": "Use Autoledger as a PC-friendly desktop workspace",
     "sanity": true,
     "viewport": "desktop",
-    "covers": ["PWA installation entry point", "install guidance"],
-    "description": "Verifies the application exposes a clear browser installation action without changing the existing workspace.",
-    "steps": ["Open Autoledger", "Click Install Autoledger"],
-    "expected": "The browser installation prompt opens when supported; otherwise Autoledger shows clear instructions to use the browser Install or Add to Home Screen option."
+    "covers": ["public marketing homepage", "existing app route", "PWA installation entry point", "share link", "public contact options"],
+    "description": "Verifies the public site promotes Autoledger while the existing workspace remains available at /app.",
+    "steps": ["Open the website root and review Features and Pricing", "Confirm the homepage offers Install Autoledger but no browser sign-in link", "Open /app in a regular browser tab and confirm it returns to the landing page", "Install Autoledger and launch it from the device’s app list", "Use Share Autoledger and check the email and WhatsApp contact links"],
+    "expected": "A regular browser cannot reach the sign-in screen. After installation, launching the PWA opens the existing app at /app. The homepage provides installation guidance, shares the public site address (not localhost), and opens the configured email and WhatsApp contact methods."
+  },
+  {
+    "name": "Extract an order into a full invoice draft preview",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": ["customer identification", "product-code quantity extraction", "live invoice preview", "explicit invoice save"],
+    "description": "Verifies a pasted email fills the invoice draft and preview without saving an invoice prematurely.",
+    "setup": ["Confirm the workspace contains the test customer and product code HIG01"],
+    "steps": ["Open Invoice", "Paste a customer name followed by HIG01 X 15", "Click Extract order & preview invoice"],
+    "expected": "The app immediately opens an expanded invoice preview showing the identified customer and HIG01 with quantity 15. The invoice remains an unsaved draft until Save invoice is clicked. If HIG01 is missing from Products, a visible message names the missing code and no placeholder line is included."
   },
   {
     "name": "Save invoice and generate linked delivery note",
@@ -17,13 +27,67 @@
     "expected": "The Delivery Note is populated from the saved invoice with matching pharmacy, date, address, quantity-derived boxes and bottles."
   },
   {
+    "name": "Choose invoice and delivery note print options",
+    "viewport": "desktop",
+    "covers": ["invoice-only printing", "delivery-note-only printing", "combined print order", "page break"],
+    "description": "Verifies users can choose which linked documents to print and the invoice precedes the delivery note.",
+    "setup": ["Create a saved invoice and open its linked delivery note"],
+    "steps": ["Click Print options", "Choose Invoice + delivery note and inspect the print preview", "Repeat with Invoice only", "Repeat with Delivery note only"],
+    "expected": "Combined printing contains the saved invoice first and the delivery note on a later final page; each single-document option prints only the selected document. Invoice options are unavailable until a source invoice is selected."
+  },
+  {
+    "name": "Browse the saved invoice register",
+    "viewport": "desktop",
+    "covers": ["single invoices navigation", "create invoice entry point", "cloud invoice history", "invoice search", "customer and status filters", "date range filters", "paid and outstanding totals", "saved invoice preview"],
+    "description": "Verifies the Invoices workspace combines invoice creation and the searchable register under one navigation entry.",
+    "setup": ["Sign in to a workspace that already contains invoices and payments"],
+    "steps": ["Open Invoices", "Click Create invoice and confirm the invoice form opens while Invoices stays selected in the sidebar", "Click Invoices in the sidebar to return to the register", "Search by invoice number or pharmacy", "Filter by customer, status, or date range", "Open View / Print for an invoice"],
+    "expected": "There is one Invoices navigation entry. It opens the register by default, Create invoice opens the composer, and clicking Invoices returns to the register. The register lists matching cloud invoices with total, paid, outstanding, and payment status values; View / Print opens the saved invoice document. Clearing filters restores all workspace invoices."
+  },
+  {
+    "name": "Open customer and product shortcuts",
+    "viewport": "desktop",
+    "covers": ["customer sidebar shortcut", "product sidebar shortcut", "shared admin records"],
+    "description": "Verifies the sidebar shortcuts open the existing customer and product management forms without creating duplicate records.",
+    "setup": ["Sign in to a workspace with saved customers and products"],
+    "steps": ["Open Customers from the sidebar and review the customer list", "Open Products from the sidebar and review the product list", "Open Admin Panel"],
+    "expected": "Customers and Products each show their existing add/import and saved-record controls. Admin Panel still contains the complete business setup; all screens use the same underlying workspace data."
+  },
+  {
+    "name": "Edit a saved invoice without losing payments",
+    "viewport": "desktop",
+    "covers": ["invoice editing", "same invoice record", "payment preservation", "VAT preservation", "payment amount guard", "updated PDF archive"],
+    "description": "Verifies edits update the selected invoice without creating a duplicate or changing its recorded payments.",
+    "setup": ["Sign in to a workspace containing an invoice with a partial payment and an archived PDF"],
+    "steps": ["Open Invoices and click Edit on the partially paid invoice", "Change an item or quantity while keeping the total at least as large as the recorded payments", "Save changes", "Try editing the same invoice again and reduce its total below the paid amount"],
+    "expected": "The first save updates the same invoice number and record, retains its original VAT rate and payment history, and archives a new PDF version while keeping the earlier snapshot. The second save is blocked with a clear warning and does not change the invoice."
+  },
+  {
+    "name": "Archive new invoices and delivery notes",
+    "viewport": "desktop",
+    "covers": ["invoice PDF archive", "delivery-note detail persistence", "workspace-scoped document access", "PDF download"],
+    "description": "Verifies new invoice and delivery-note copies are archived in the shared workspace and remain downloadable after reload.",
+    "setup": ["Apply the document archive Supabase migration", "Sign in to a workspace with a customer and product"],
+    "steps": ["Save a new invoice", "Confirm its PDF appears in Saved Documents", "Select its invoice on the Delivery Note page and edit delivery details", "Save the delivery note to the archive", "Reload the app", "Open Saved Documents and download both PDFs", "Select the same invoice on the Delivery Note page"],
+    "expected": "The invoice and delivery-note PDFs are listed and downloadable. The delivery note retains its saved editable details after reload. Existing invoices created before this feature are not automatically backfilled."
+  },
+  {
+    "name": "Recover records saved in this browser",
+    "viewport": "desktop",
+    "covers": ["local recovery backup", "cloud merge", "preserving cloud-only records"],
+    "description": "Verifies unsynced browser records remain recoverable after signing out and are merged without deleting shared records.",
+    "setup": ["Keep a browser-local invoice that is not present in the shared workspace"],
+    "steps": ["Sign in to the workspace", "Choose Restore browser backup when the recovery notice appears", "Wait for syncing to finish", "Refresh the app"],
+    "expected": "The browser-local invoice is present in the shared workspace after refresh, existing cloud-only records remain present, and the recovery notice clears only after the merge succeeds."
+  },
+  {
     "name": "Record a partial payment and update the statement",
     "viewport": "desktop",
-    "covers": ["payment recording", "partial payment", "payment method", "payment reference", "invoice outstanding balance", "automatic statement update"],
-    "description": "Verifies a payment smaller than the invoice total produces a partially paid invoice and reduced statement balance.",
+    "covers": ["dashboard payment reminder", "outstanding invoice filter", "quick record-payment action", "partial payment", "payment method", "payment reference", "invoice outstanding balance", "automatic statement update"],
+    "description": "Verifies the outstanding-balance reminder and invoice shortcut make it easier to record received payments correctly.",
     "setup": ["Create an invoice for a pharmacy"],
-    "steps": ["Open Payments", "Select the created invoice", "Enter a payment amount smaller than the outstanding balance", "Choose EFT and enter a reference", "Click Record payment", "Open Statement Centre for the same pharmacy"],
-    "expected": "The payment is retained in Payment History, the invoice shows PARTIALLY PAID, the paid amount is recorded, and the outstanding balance is reduced by exactly the payment amount."
+    "steps": ["Open Dashboard and confirm the Payment check reminder appears", "Click Review invoices and confirm the Outstanding filter is selected", "Click Record payment on the created invoice", "Confirm the correct invoice is selected and its remaining balance is prefilled", "Change the amount to the amount actually received, choose EFT, and enter a reference", "Click Record payment", "Open Statement Centre for the same pharmacy"],
+    "expected": "The reminder stays clear that users must verify actual payments; the shortcut opens Payment Centre with the correct invoice and balance. The payment is retained in Payment History, the invoice shows PARTIALLY PAID, and the outstanding balance is reduced by exactly the payment amount."
   },
   {
     "name": "Reject an overpayment",

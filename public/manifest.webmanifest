@@ -1,8 +1,8 @@
 {
   "name": "Autoledger",
   "short_name": "Autoledger",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/app",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f6f3ef",
   "theme_color": "#202528",
