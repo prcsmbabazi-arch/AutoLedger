@@ -76,18 +76,19 @@ jobs:
         with:
           name: Autoledger-Linux-Installers
           path: release-assets
+          merge-multiple: true
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             release-assets/Autoledger-Windows-Setup.exe
             release-assets/Autoledger-Mac.dmg
-            release-assets/Autoledger-Linux-*
+            release-assets/**/Autoledger-Linux-*
           generate_release_notes: true
       - name: Upload installers to Supabase Storage (optional)
         continue-on-error: true
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_DOWNLOADS_BUCKET: ${{ secrets.SUPABASE_DOWNLOADS_BUCKET }}
         run: |
@@ -96,8 +97,7 @@ jobs:
             exit 0
           fi
           BUCKET="${SUPABASE_DOWNLOADS_BUCKET:-app-downloads}"
-          for file in release-assets/Autoledger-*; do
-            [ -f "$file" ] || continue
+          find release-assets -type f -name 'Autoledger-*' -print0 | while IFS= read -r -d '' file; do
             filename="${file##*/}"
             curl --fail-with-body -X POST \
               "$SUPABASE_URL/storage/v1/object/$BUCKET/$filename" \
