@@ -11,7 +11,7 @@ const macDownloadUrl = (import.meta.env.VITE_MAC_DOWNLOAD_URL || '').trim();
 const linuxAppImageDownloadUrl = (import.meta.env.VITE_LINUX_DOWNLOAD_URL || '').trim();
 const linuxDebDownloadUrl = (import.meta.env.VITE_LINUX_DEB_DOWNLOAD_URL || '').trim();
 const linuxRpmDownloadUrl = (import.meta.env.VITE_LINUX_RPM_DOWNLOAD_URL || '').trim();
-const githubReleasesUrl = (import.meta.env.VITE_GITHUB_RELEASES_URL || '').trim();
+const githubReleasesUrl = (import.meta.env.VITE_GITHUB_RELEASES_URL || 'https://github.com/prcsmbabazi-arch/AutoLedger/releases/latest').trim();
 
 const detectDesktopPlatform = (): DesktopPlatform => {
     if (typeof navigator === 'undefined') return 'other';

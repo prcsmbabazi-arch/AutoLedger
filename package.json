@@ -83,6 +83,7 @@
         },
         "linux": {
             "category": "Office",
+            "maintainer": "Autoledger <prcsmbabazi@gmail.com>",
             "target": [
                 {
                     "target": "AppImage",
