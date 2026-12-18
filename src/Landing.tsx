@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { BarChart3, Download, ExternalLink, FileCheck2, Laptop, Mail, MessageCircle, ReceiptText, Share2, ShieldCheck, Truck } from 'lucide-react';
 
-type DesktopPlatform = 'windows' | 'mac' | 'other';
+type DesktopPlatform = 'windows' | 'mac' | 'linux' | 'other';
 
 const publicContactEmail = 'prcsmbabazi@gmail.com';
 const publicWhatsAppNumber = '27665432416';
 
 const windowsDownloadUrl = (import.meta.env.VITE_WINDOWS_DOWNLOAD_URL || '').trim();
 const macDownloadUrl = (import.meta.env.VITE_MAC_DOWNLOAD_URL || '').trim();
+const linuxAppImageDownloadUrl = (import.meta.env.VITE_LINUX_DOWNLOAD_URL || '').trim();
+const linuxDebDownloadUrl = (import.meta.env.VITE_LINUX_DEB_DOWNLOAD_URL || '').trim();
+const linuxRpmDownloadUrl = (import.meta.env.VITE_LINUX_RPM_DOWNLOAD_URL || '').trim();
 const githubReleasesUrl = (import.meta.env.VITE_GITHUB_RELEASES_URL || '').trim();
 
 const detectDesktopPlatform = (): DesktopPlatform => {
@@ -15,6 +18,7 @@ const detectDesktopPlatform = (): DesktopPlatform => {
     const platformHint = `${navigator.platform || ''} ${navigator.userAgent || ''}`.toLowerCase();
     if (platformHint.includes('win')) return 'windows';
     if (platformHint.includes('mac') || platformHint.includes('darwin')) return 'mac';
+    if (platformHint.includes('linux')) return 'linux';
     return 'other';
 };
 
@@ -23,10 +27,16 @@ export default function Landing() {
     const [shareMessage, setShareMessage] = useState('');
     const visitorPlatform = detectDesktopPlatform();
 
-    const startDownload = (target: 'windows' | 'mac') => {
-        const directUrl = target === 'windows' ? windowsDownloadUrl : macDownloadUrl;
+    const startDownload = (target: 'windows' | 'mac' | 'linux-appimage' | 'linux-deb' | 'linux-rpm') => {
+        const downloadOptions = {
+            windows: { directUrl: windowsDownloadUrl, label: 'Windows (.exe)', filename: 'Autoledger-Windows-Setup.exe' },
+            mac: { directUrl: macDownloadUrl, label: 'macOS (.dmg)', filename: 'Autoledger-Mac.dmg' },
+            'linux-appimage': { directUrl: linuxAppImageDownloadUrl, label: 'Linux AppImage', filename: 'Autoledger-Linux.AppImage' },
+            'linux-deb': { directUrl: linuxDebDownloadUrl, label: 'Linux Debian/Ubuntu (.deb)', filename: 'Autoledger-Linux.deb' },
+            'linux-rpm': { directUrl: linuxRpmDownloadUrl, label: 'Linux Fedora/RHEL (.rpm)', filename: 'Autoledger-Linux.rpm' },
+        } as const;
+        const { directUrl, label, filename } = downloadOptions[target];
         const resolvedUrl = directUrl || githubReleasesUrl;
-        const label = target === 'windows' ? 'Windows (.exe)' : 'macOS (.dmg)';
 
         if (!resolvedUrl) {
             setDownloadMessage(`The ${label} installer link is not published yet. Reach out via email or WhatsApp below to request access.`);
@@ -38,7 +48,7 @@ export default function Landing() {
         link.href = resolvedUrl;
         link.rel = 'noreferrer';
         if (directUrl) {
-            link.download = target === 'windows' ? 'Autoledger-Windows-Setup.exe' : 'Autoledger-Mac.dmg';
+            link.download = filename;
         } else {
             link.target = '_blank';
         }
@@ -62,15 +72,21 @@ export default function Landing() {
             startDownload('windows');
             return;
         }
+        if (visitorPlatform === 'linux') {
+            startDownload('linux-appimage');
+            return;
+        }
         document.getElementById('get-app')?.scrollIntoView({ behavior: 'smooth' });
-        setDownloadMessage('Choose the Windows (.exe) or macOS (.dmg) installer below to download Autoledger to your computer.');
+        setDownloadMessage('Choose an installer for Windows, macOS, or your Linux distribution below.');
     };
 
     const primaryLabel = visitorPlatform === 'mac'
         ? 'Download for Mac'
         : visitorPlatform === 'windows'
             ? 'Download for Windows'
-            : 'Download Autoledger';
+            : visitorPlatform === 'linux'
+                ? 'Download for Linux'
+                : 'Download Autoledger';
 
     const shareAutoledger = async () => {
         if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
@@ -118,16 +134,16 @@ export default function Landing() {
                         <span className="landing-eyebrow">Accounts automation for growing businesses</span>
                         <h1>Turn orders into documents in minutes.</h1>
                         <p>
-                            Create invoices, delivery notes, statements and payment records from one clear desktop workspace for Windows and Mac.
+                            Create invoices, delivery notes, statements and payment records from one clear desktop workspace for Windows, macOS and Linux.
                         </p>
                         <div className="landing-actions">
                             <button type="button" className="landing-primary" onClick={handlePrimaryDownload}>
                                 <Download size={18} /> {primaryLabel}
                             </button>
-                            <a className="landing-secondary" href="#get-app">Windows &amp; Mac installers</a>
+                            <a className="landing-secondary" href="#get-app">Windows, Mac &amp; Linux installers</a>
                         </div>
                         <div className="landing-proof">
-                            <span><Laptop size={16} /> Dedicated Windows &amp; Mac app</span>
+                            <span><Laptop size={16} /> Dedicated desktop app</span>
                             <span><ShieldCheck size={16} /> Review before printing</span>
                             <span><BarChart3 size={16} /> Live payment balances</span>
                         </div>
@@ -217,7 +233,7 @@ export default function Landing() {
                 <section className="landing-pricing" id="pricing">
                     <div>
                         <span>Simple pricing</span>
-                        <h2>Start on Windows or Mac.</h2>
+                        <h2>Start on Windows, Mac, or Linux.</h2>
                         <p>Download the Autoledger desktop app and sign in inside the app to explore your workspace. Advanced automation and business accounts will be available with a paid plan.</p>
                     </div>
                     <div className="landing-plan">
@@ -237,7 +253,7 @@ export default function Landing() {
                     <div className="landing-get-app-copy">
                         <span>Download the desktop app</span>
                         <h2>Get Autoledger for your computer.</h2>
-                        <p>Sign-in is only available inside the Autoledger desktop app. Download the installer for Windows or Mac to install Autoledger on your laptop or PC.</p>
+                        <p>Sign-in is only available inside the Autoledger desktop app. Choose an installer for Windows, macOS, or your Linux distribution.</p>
                         <div className="landing-actions">
                             <button
                                 type="button"
@@ -252,6 +268,27 @@ export default function Landing() {
                                 onClick={() => startDownload('mac')}
                             >
                                 <Download size={17} /> Download for Mac (.dmg)
+                            </button>
+                            <button
+                                type="button"
+                                className={visitorPlatform === 'linux' ? 'landing-primary' : 'landing-secondary-button'}
+                                onClick={() => startDownload('linux-appimage')}
+                            >
+                                <Download size={17} /> Linux AppImage (most distributions)
+                            </button>
+                            <button
+                                type="button"
+                                className="landing-secondary-button"
+                                onClick={() => startDownload('linux-deb')}
+                            >
+                                <Download size={17} /> Linux Debian / Ubuntu (.deb)
+                            </button>
+                            <button
+                                type="button"
+                                className="landing-secondary-button"
+                                onClick={() => startDownload('linux-rpm')}
+                            >
+                                <Download size={17} /> Linux Fedora / RHEL (.rpm)
                             </button>
                             {githubReleasesUrl && (
                                 <a className="landing-secondary-button" href={githubReleasesUrl} target="_blank" rel="noreferrer">

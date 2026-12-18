@@ -27,6 +27,11 @@ jobs:
             package_cmd: npx electron-builder --mac dmg --publish never
             artifact_name: Autoledger-Mac-Installer
             artifact_path: release/Autoledger-Mac.dmg
+          - os: ubuntu-latest
+            platform: linux
+            package_cmd: npx electron-builder --linux AppImage deb rpm --publish never
+            artifact_name: Autoledger-Linux-Installers
+            artifact_path: release/Autoledger-Linux.*
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout Autoledger
@@ -66,14 +71,21 @@ jobs:
         with:
           name: Autoledger-Mac-Installer
           path: release-assets
+      - name: Download Linux installers
+        uses: actions/download-artifact@v4
+        with:
+          name: Autoledger-Linux-Installers
+          path: release-assets
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             release-assets/Autoledger-Windows-Setup.exe
             release-assets/Autoledger-Mac.dmg
+            release-assets/Autoledger-Linux-*
           generate_release_notes: true
       - name: Upload installers to Supabase Storage (optional)
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -84,12 +96,14 @@ jobs:
             exit 0
           fi
           BUCKET="${SUPABASE_DOWNLOADS_BUCKET:-app-downloads}"
-          for file in Autoledger-Windows-Setup.exe Autoledger-Mac.dmg; do
+          for file in release-assets/Autoledger-*; do
+            [ -f "$file" ] || continue
+            filename="${file##*/}"
             curl --fail-with-body -X POST \
-              "$SUPABASE_URL/storage/v1/object/$BUCKET/$file" \
+              "$SUPABASE_URL/storage/v1/object/$BUCKET/$filename" \
               -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
               -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
               -H "x-upsert: true" \
               -H "Content-Type: application/octet-stream" \
-              --data-binary "@release-assets/$file"
+              --data-binary "@$file"
           done

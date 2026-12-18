@@ -10,7 +10,8 @@
         "desktop": "npm run build && electron .",
         "desktop:dist": "npm run build && electron-builder --win nsis",
         "desktop:dist:win": "npm run build && electron-builder --win nsis",
-        "desktop:dist:mac": "npm run build && electron-builder --mac dmg"
+        "desktop:dist:mac": "npm run build && electron-builder --mac dmg",
+        "desktop:dist:linux": "npm run build && electron-builder --linux AppImage deb rpm"
     },
     "dependencies": {
         "@supabase/supabase-js": "^2.120.0",
@@ -79,6 +80,38 @@
         },
         "dmg": {
             "artifactName": "Autoledger-Mac.${ext}"
+        },
+        "linux": {
+            "category": "Office",
+            "target": [
+                {
+                    "target": "AppImage",
+                    "arch": [
+                        "x64"
+                    ]
+                },
+                {
+                    "target": "deb",
+                    "arch": [
+                        "x64"
+                    ]
+                },
+                {
+                    "target": "rpm",
+                    "arch": [
+                        "x64"
+                    ]
+                }
+            ]
+        },
+        "appImage": {
+            "artifactName": "Autoledger-Linux.${ext}"
+        },
+        "deb": {
+            "artifactName": "Autoledger-Linux.${ext}"
+        },
+        "rpm": {
+            "artifactName": "Autoledger-Linux.${ext}"
         }
     }
 }
