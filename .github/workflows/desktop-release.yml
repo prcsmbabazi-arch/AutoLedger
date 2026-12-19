@@ -83,7 +83,7 @@ jobs:
           files: |
             release-assets/Autoledger-Windows-Setup.exe
             release-assets/Autoledger-Mac.dmg
-            release-assets/**/Autoledger-Linux-*
+            release-assets/Autoledger-Linux.*
           generate_release_notes: true
       - name: Upload installers to Supabase Storage (optional)
         continue-on-error: true
