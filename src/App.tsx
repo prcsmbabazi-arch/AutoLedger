@@ -1541,6 +1541,14 @@ function App() {
             });
         };
         window.addEventListener('afterprint', cleanup, { once: true });
+        void requestPrint();
+    };
+    const requestPrint = async () => {
+        if (window.autoledgerDesktop?.isDesktop && window.autoledgerDesktop.print) {
+            const result = await window.autoledgerDesktop.print();
+            if (!result.success) console.warn('Printing was cancelled or failed:', result.failureReason);
+            return;
+        }
         window.print();
     };
     const printPaymentReceipt = () => {
@@ -1548,14 +1556,14 @@ function App() {
         const cleanup = () => document.body.classList.remove('printing-receipt');
         document.body.classList.add('printing-receipt');
         window.addEventListener('afterprint', cleanup, { once: true });
-        window.print();
+        void requestPrint();
     };
     const printSavedInvoice = () => {
         if (!invoiceToView) return;
         const cleanup = () => document.body.classList.remove('printing-saved-invoice');
         document.body.classList.add('printing-saved-invoice');
         window.addEventListener('afterprint', cleanup, { once: true });
-        window.print();
+        void requestPrint();
     };
     const openPrintOptions = () => {
         setPrintOptionsError('');
@@ -1572,7 +1580,7 @@ function App() {
         setPrintOptionsOpen(false);
         const cleanup = () => document.body.classList.remove('printing-documents', `printing-${selection}`);
         window.addEventListener('afterprint', cleanup, { once: true });
-        window.print();
+        void requestPrint();
     };
 
     const nav = [

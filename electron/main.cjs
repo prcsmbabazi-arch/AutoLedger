@@ -1,5 +1,17 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const path = require('path');
+
+ipcMain.handle('autoledger:print', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return { success: false, failureReason: 'Print window is unavailable.' };
+
+  return new Promise((resolve) => {
+    win.webContents.print(
+      { silent: false, printBackground: true, color: true },
+      (success, failureReason) => resolve({ success, failureReason: failureReason || '' }),
+    );
+  });
+});
 
 function createWindow() {
   const win = new BrowserWindow({

@@ -3,6 +3,7 @@
 interface AutoledgerDesktopBridge {
     readonly isDesktop: boolean;
     readonly platform: string;
+    readonly print: () => Promise<{ success: boolean; failureReason: string }>;
 }
 
 interface Window {
